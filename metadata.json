@@ -1,0 +1,92 @@
+[
+    {
+        "chunk_id": 0,
+        "document_id": 0,
+        "text": "Products can be returned within 30 days of delivery."
+    },
+    {
+        "chunk_id": 1,
+        "document_id": 0,
+        "text": "Products can be returned within 30 days of delivery. The product must be unused and in its original packaging."
+    },
+    {
+        "chunk_id": 2,
+        "document_id": 0,
+        "text": "The product must be unused and in its original packaging. Customers should contact support with their order number to start a return request."
+    },
+    {
+        "chunk_id": 3,
+        "document_id": 0,
+        "text": "Customers should contact support with their order number to start a return request. Once the returned product is received and inspected, the refund process will begin."
+    },
+    {
+        "chunk_id": 4,
+        "document_id": 1,
+        "text": "Refunds are normally processed after the returned product is received."
+    },
+    {
+        "chunk_id": 5,
+        "document_id": 1,
+        "text": "Refunds are normally processed after the returned product is received. Refunds are issued to the original payment method used for the order."
+    },
+    {
+        "chunk_id": 6,
+        "document_id": 1,
+        "text": "Refunds are issued to the original payment method used for the order. Depending on the payment provider, it may take several business days for the refunded amount to appear in the customer's account."
+    },
+    {
+        "chunk_id": 7,
+        "document_id": 2,
+        "text": "Orders are usually shipped within 3 business days after the order is placed."
+    },
+    {
+        "chunk_id": 8,
+        "document_id": 2,
+        "text": "Orders are usually shipped within 3 business days after the order is placed. Customers receive a shipping confirmation email when the order has been dispatched."
+    },
+    {
+        "chunk_id": 9,
+        "document_id": 2,
+        "text": "Customers receive a shipping confirmation email when the order has been dispatched. Delivery times depend on the customer's location and the selected shipping method."
+    },
+    {
+        "chunk_id": 10,
+        "document_id": 3,
+        "text": "Customers can pay using credit cards, debit cards, UPI, and other supported payment methods."
+    },
+    {
+        "chunk_id": 11,
+        "document_id": 3,
+        "text": "Customers can pay using credit cards, debit cards, UPI, and other supported payment methods. Payment information is processed securely through the payment provider."
+    },
+    {
+        "chunk_id": 12,
+        "document_id": 3,
+        "text": "Payment information is processed securely through the payment provider. If a payment fails, customers should verify their payment details and try again."
+    },
+    {
+        "chunk_id": 13,
+        "document_id": 4,
+        "text": "Customers can contact support through email for questions about orders, returns, refunds, payments, or account issues."
+    },
+    {
+        "chunk_id": 14,
+        "document_id": 4,
+        "text": "Customers can contact support through email for questions about orders, returns, refunds, payments, or account issues. When contacting support, customers should provide their order number so that the support team can locate the relevant information quickly."
+    },
+    {
+        "chunk_id": 15,
+        "document_id": 5,
+        "text": "Customers can update their account information from the account settings page."
+    },
+    {
+        "chunk_id": 16,
+        "document_id": 5,
+        "text": "Customers can update their account information from the account settings page. Passwords should be kept secure and should not be shared with other people."
+    },
+    {
+        "chunk_id": 17,
+        "document_id": 5,
+        "text": "Passwords should be kept secure and should not be shared with other people. If a customer forgets their password, they can use the password reset option to create a new password."
+    }
+]
