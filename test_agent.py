@@ -1,3 +1,4 @@
+
 import basic_agent
 import unittest
 from unittest.mock import Mock, patch
@@ -7,7 +8,8 @@ from io import StringIO
 from basic_agent import (
     parse_action_response,
     choose_action,
-    main
+    main,
+    is_quota_error
 )
 
 
@@ -90,13 +92,12 @@ class TestChooseAction(unittest.TestCase):
         mock_generate_content,
         mock_sleep
     ):
-        
+
         # First call fails, second call succeeds
         mock_generate_content.side_effect = [
             FakeAPIError("Temporary API error"),
             Mock(text='{"action": "get_delivery_time"}')
         ]
-        
 
         actual = choose_action(
             goal="When will my product arrive?",
@@ -112,11 +113,62 @@ class TestChooseAction(unittest.TestCase):
             mock_generate_content.call_count,
             2
         )
-        
-         # There should be one wait between the two attempts
+
+        # There should be one wait between the two attempts
         mock_sleep.assert_called_once_with(2)
-        
-        
+
+
+class TestQuotaErrorHandling(unittest.TestCase):
+
+    def test_detects_quota_error_from_message(self):
+        error = FakeAPIError(
+            "RESOURCE_EXHAUSTED: quota exceeded"
+        )
+
+        actual = is_quota_error(error)
+
+        self.assertTrue(actual)
+
+    def test_detects_quota_error_from_code(self):
+        error = FakeAPIError("Request failed")
+        error.code = 429
+
+        actual = is_quota_error(error)
+
+        self.assertTrue(actual)
+
+    @patch("basic_agent.errors.APIError", new=FakeAPIError)
+    @patch("basic_agent.time.sleep")
+    @patch("basic_agent.print_quota_message")
+    @patch("basic_agent.client.models.generate_content")
+    def test_choose_action_does_not_retry_quota_error(
+        self,
+        mock_generate_content,
+        mock_quota_message,
+        mock_sleep
+    ):
+
+        mock_generate_content.side_effect = FakeAPIError(
+            "RESOURCE_EXHAUSTED: quota exceeded"
+        )
+
+        actual = choose_action(
+            goal="When will my product arrive?",
+            results=[],
+            clarifications=[]
+        )
+
+        # Quota failure should return the API error action
+        self.assertEqual(actual, "api_error")
+
+        # Quota errors should not be retried
+        mock_generate_content.assert_called_once()
+
+        # The user-friendly quota message should be displayed
+        mock_quota_message.assert_called_once()
+
+        # No retry wait should occur
+        mock_sleep.assert_not_called()
 
 
 class TestAgentMain(unittest.TestCase):
@@ -175,7 +227,6 @@ class TestAgentMain(unittest.TestCase):
             []
         )
 
-
     def test_main_prevents_duplicate_tool_execution(self):
 
         user_goal = "What is the product price?"
@@ -229,7 +280,6 @@ class TestAgentMain(unittest.TestCase):
             []
         )
 
-
     def test_main_stops_after_max_clarification_attempts(self):
 
         user_inputs = [
@@ -278,7 +328,6 @@ class TestAgentMain(unittest.TestCase):
             output
         )
 
-     
-     
+
 if __name__ == "__main__":
     unittest.main()
