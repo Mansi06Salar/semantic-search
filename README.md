@@ -1,25 +1,88 @@
-# Semantic Search and AI Agents
+# Semantic Search, Agentic RAG and MCP
 
-A Python learning project exploring semantic search, retrieval-augmented generation (RAG), and basic AI agent workflows using Google's Gemini models and FAISS.
+A Python learning and experimentation project exploring semantic search, Retrieval-Augmented Generation (RAG), and AI agents using Google's Gemini models, FAISS, and the Model Context Protocol (MCP).
 
-The project includes experiments with document chunking, embeddings, vector search, retrieval evaluation, Maximum Marginal Relevance (MMR), and tool-calling agents.
+The project demonstrates how an LLM can retrieve information from a knowledge base, decide which tools to use, interact with external tools through MCP, and generate responses using the retrieved information.
 
-## Project Components
+## Features
 
-| File | Purpose |
+- Semantic search using text embeddings and FAISS
+- Document chunking and metadata management
+- Retrieval-Augmented Generation (RAG)
+- Retrieval evaluation using Recall@K
+- Maximum Marginal Relevance (MMR)
+- Gemini-powered agentic decision-making
+- Tool calling and action validation
+- MCP server and client integration
+- Asynchronous MCP tool execution
+- Error handling and duplicate tool-call prevention
+- Unit testing using Python `unittest`
+
+## Architecture
+
+The project combines a Gemini-powered agent, a local RAG knowledge base, and external tools exposed through an MCP server.
+
+### Agent workflow
+
+1. The user submits a question.
+2. Gemini decides which action is appropriate.
+3. For knowledge-based questions, the agent uses the local RAG pipeline.
+4. For product price or delivery questions, the agent calls the corresponding MCP tool.
+5. The tool result is returned to the agent.
+6. The agent uses the available information to generate a final response.
+
+### Architecture overview
+
+```text
+                  User Question
+                       |
+                       v
+                Gemini AI Agent
+                       |
+                 Action Selection
+                       |
+             +---------+---------+
+             |                   |
+             v                   v
+       Local RAG              MCP Tools
+             |                   |
+       FAISS Retrieval       MCP Client
+             |                   |
+       Retrieved Chunks     MCP Server
+             |                   |
+       Gemini Answer        +----+----+
+             |              |         |
+             |           Product   Delivery
+             |            Price      Time
+             |              |         |
+             +--------------+---------+
+                            |
+                            v
+                      Final Response
+```
+
+## Project Structure
+
+| File / Directory | Purpose |
 |---|---|
+| `basic_agent.py` | Gemini-powered agent with RAG and MCP tool integration |
+| `rag.py` | Retrieval-Augmented Generation implementation |
 | `semantic_search.py` | Semantic search implementation |
 | `chunking.py` | Document chunking |
-| `rag.py` | Retrieval-augmented generation (RAG) |
 | `evaluation.py` | Retrieval evaluation experiments |
-| `mmr_test.py` | Maximum Marginal Relevance (MMR) experiment |
+| `mmr_test.py` | Maximum Marginal Relevance experiment |
+| `threshold_test.py` | Retrieval threshold experiments |
 | `function_calling.py` | Gemini function-calling experiment |
-| `basic_agent.py` | Basic tool-calling AI agent |
-| `test_agent.py` | Unit tests for the basic agent |
-| `threshold_test.py` | Threshold-related experiment |
+| `mcp_server.py` | MCP server exposing product price and delivery tools |
+| `mcp_client.py` | Standalone MCP client for testing server tools |
+| `mcp_tools.py` | MCP connection management and tool execution helpers |
+| `test_agent.py` | Unit tests for agent behavior |
+| `test_mcp_tools.py` | Manual MCP integration test |
 | `data/documents.txt` | Source documents for search experiments |
-| `documents.index` | Vector index file |
-| `metadata.json` | Associated metadata |
+| `documents.index` | FAISS vector index |
+| `metadata.json` | Document chunk metadata |
+| `requirements.txt` | Main application dependencies |
+| `requirements-mcp.txt` | Dedicated MCP server environment dependency |
 
 ## Technologies
 
@@ -29,8 +92,9 @@ The project includes experiments with document chunking, embeddings, vector sear
 - Gemini Embedding 001
 - FAISS
 - NumPy
-- PyPDF
-- `unittest`
+- Model Context Protocol (MCP)
+- asyncio
+- unittest
 
 ## Concepts Explored
 
@@ -52,71 +116,154 @@ Experimenting with retrieval quality using evaluation queries and metrics such a
 
 ### Maximum Marginal Relevance (MMR)
 
-Experimenting with selecting relevant results while reducing redundancy among retrieved documents.
+Selecting relevant results while reducing redundancy among retrieved documents.
 
-### AI Agents and Function Calling
+### Agentic AI and Tool Calling
 
 Exploring how an LLM can select tools, execute actions, use tool results, handle errors, and generate a final response.
 
+### Model Context Protocol (MCP)
+
+Using MCP to expose external tools through a standardized client-server interaction.
+
+The project includes two MCP tools:
+
+- `get_product_price`: Returns a mock product price of ₹999.
+- `get_delivery_time`: Returns a mock estimated delivery time of 3 days.
+
+The agent invokes these tools through an MCP client session.
+
 ## Setup
 
-### 1. Create and activate a virtual environment
+### Prerequisites
 
-On Windows PowerShell:
+- Python 3.13
+- Git
+- A Gemini API key
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/Mansi06Salar/semantic-search.git
+cd semantic-search
+```
+
+### 2. Create the main virtual environment
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 2. Install dependencies
+### 3. Install main application dependencies
 
 ```powershell
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-### 3. Configure your Gemini API key
+### 4. Create the dedicated MCP environment
+
+The MCP server is launched using a separate Python environment.
+
+```powershell
+python -m venv .venv-mcp
+.\.venv-mcp\Scripts\Activate.ps1
+```
+
+Install its dependencies:
+
+```powershell
+python -m pip install -r requirements-mcp.txt
+```
+
+Return to the main environment when needed:
+
+```powershell
+deactivate
+.\.venv\Scripts\Activate.ps1
+```
+
+### 5. Configure the Gemini API key
+
+In PowerShell:
 
 ```powershell
 $env:GEMINI_API_KEY="YOUR_API_KEY"
 ```
 
-Replace the placeholder with your actual API key.
+Replace the placeholder with your actual Gemini API key.
 
-Never commit your API key to GitHub.
+Never commit your API key or `.env` secrets to GitHub.
 
-## Running the Experiments
+## Running the Project
 
-Run the relevant Python file from the project directory.
+Run commands from the project root directory with the main `.venv` activated.
 
-For example:
+### Semantic search
 
 ```powershell
 python semantic_search.py
 ```
 
+### RAG
+
 ```powershell
 python rag.py
 ```
+
+### Agentic RAG with MCP
 
 ```powershell
 python basic_agent.py
 ```
 
-Some experiments may require a configured Gemini API key and the associated data or index files.
+The agent automatically launches mcp_server.py as a subprocess using the Python interpreter inside .venv-mcp. The MCP client communicates with the server through standard input/output (stdio), initializes a client session, and invokes the registered tools asynchronously.
 
-## Running the Agent Tests
+### Standalone MCP client
 
-Run the basic agent's unit tests:
+```powershell
+python mcp_client.py
+```
+
+This independently connects to the MCP server, lists available tools, and tests their execution.
+
+### MCP integration test
+
+```powershell
+python test_mcp_tools.py
+```
+
+This manually verifies that the MCP client can call both product price and delivery time tools.
+
+## Running Tests
+
+### Agent unit tests
 
 ```powershell
 python -m unittest test_agent.py -v
 ```
 
-The current agent test suite contains 11 tests covering action parsing, action selection, API retry behavior, tool execution, duplicate tool prevention, and clarification limits.
+The agent test suite currently contains 16 tests covering:
 
-## Project Status
+- Action parsing
+- Gemini action selection
+- MCP action execution
+- Duplicate tool-call prevention
+- API retry behavior
+- Quota-error handling
+- Clarification limits
+- Asynchronous entry-point behavior
 
-This repository is a learning and experimentation project focused on building a practical understanding of semantic search and AI application engineering.
+### Discoverable test suite
 
-The components are experimental and are not presented as a production-ready AI platform.
+```powershell
+python -m unittest discover -v
+```
+
+## Current Project Status
+
+The project is an ongoing learning and experimentation project focused on understanding practical AI application engineering.
+
+It combines semantic search, RAG, agentic workflows, and MCP-based tool integration.
+
+The MCP price and delivery tools currently return mock data. The project is not presented as a production-ready ecommerce platform.
