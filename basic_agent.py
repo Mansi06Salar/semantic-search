@@ -1,4 +1,5 @@
 
+import asyncio
 import json
 import time
 
@@ -6,6 +7,7 @@ from google import genai
 from google.genai import errors
 
 from rag import load_index, answer_question
+from mcp_tools import connect_to_mcp_server, call_mcp_tool
 
 
 # Connect to Gemini using GEMINI_API_KEY
@@ -37,25 +39,20 @@ def is_quota_error(error):
 
 
 def print_quota_message():
-    print(
-        "\nGemini API quota or rate limit has been reached."
-    )
-    print(
-        "The agent stopped safely without retrying."
-    )
+    print("\nGemini API quota or rate limit has been reached.")
+    print("The agent stopped safely without retrying.")
     print(
         "Please wait until the quota resets or check "
         "your Gemini API usage and limits."
     )
 
 
-# Tools the agent can execute
-def get_product_price():
-    return "The product costs ₹999."
-
-
-def get_delivery_time():
-    return "The product will arrive in 3 days."
+# MCP tools are executed remotely through the MCP server.
+# RAG remains a local tool.
+MCP_ACTIONS = {
+    "get_product_price",
+    "get_delivery_time",
+}
 
 
 def search_knowledge_base(question, index, chunks):
@@ -83,7 +80,6 @@ def search_knowledge_base(question, index, chunks):
 
     answer = result["answer"]
     found = result["found"]
-
     retrieved_chunks = result["retrieved_chunks"]
 
     source_ids = [
@@ -105,44 +101,38 @@ def search_knowledge_base(question, index, chunks):
     )
 
 
-# Registry of tools available to the agent
+# Only local tools belong in this registry.
 tool_registry = {
-    "get_product_price": get_product_price,
-    "get_delivery_time": get_delivery_time,
     "search_knowledge_base": search_knowledge_base,
 }
 
 
-# Parse and validate Gemini's action response
+# Parse and validate Gemini's action response.
 def parse_action_response(response_text):
 
-    allowed_actions = set(tool_registry) | {
-        "ask_user",
-        "finish",
-    }
+    allowed_actions = (
+        set(tool_registry)
+        | MCP_ACTIONS
+        | {"ask_user", "finish"}
+    )
 
-    # Check for an empty response
     if not response_text:
         print("Gemini returned an empty response.")
         return "ask_user"
 
     try:
-        # Convert JSON text into a Python object
         result = json.loads(response_text)
 
     except (json.JSONDecodeError, TypeError):
         print("Gemini returned an invalid JSON response.")
         return "ask_user"
 
-    # Check whether the response is a JSON object
     if not isinstance(result, dict):
         print("Gemini returned an invalid JSON structure.")
         return "ask_user"
 
-    # Extract the action
     action = result.get("action")
 
-    # Validate the action
     if isinstance(action, str) and action in allowed_actions:
         return action
 
@@ -150,7 +140,7 @@ def parse_action_response(response_text):
     return "ask_user"
 
 
-# Ask Gemini to select the next action
+# Ask Gemini to select the next action.
 def choose_action(goal, results, clarifications):
 
     prompt = f"""
@@ -170,8 +160,8 @@ the clarifications, and the information already collected.
 
 Available actions:
 
-- get_product_price: retrieves the product price
-- get_delivery_time: retrieves the delivery time
+- get_product_price: retrieves the product price using an MCP tool
+- get_delivery_time: retrieves the delivery time using an MCP tool
 - search_knowledge_base: searches the provided documents
   for information relevant to the user's question
 - ask_user: if the request cannot be handled by available tools
@@ -200,15 +190,11 @@ Important:
 - If the question is clear but the information is missing,
   choose search_knowledge_base.
 - If the question is unclear, ask the user to clarify.
-
-If the results contain:
-"Information found: False"
-
-or say that the information is not available in the
-provided documents, choose finish.
-
-Do not ask the user to clarify when the question is
-already clear but the knowledge base lacks the answer.
+- If the results contain "Information found: False"
+  or say that the information is unavailable in the
+  provided documents, choose finish.
+- Do not ask for clarification when the question is clear
+  but the knowledge base lacks the answer.
 
 Return only valid JSON.
 
@@ -236,12 +222,10 @@ search_knowledge_base, ask_user, finish
                 },
             )
 
-            # Validate Gemini's response using a separate function
             return parse_action_response(response.text)
 
         except errors.APIError as error:
 
-            # Do not retry quota errors.
             if is_quota_error(error):
                 print_quota_message()
                 return "api_error"
@@ -260,7 +244,7 @@ search_knowledge_base, ask_user, finish
                 return "api_error"
 
 
-# Generate final answer using collected tool results
+# Generate final answer using collected tool results.
 def generate_final_answer(goal, tool_results, clarifications):
 
     prompt = f"""
@@ -300,7 +284,6 @@ Keep the answer concise.
 
         except errors.APIError as error:
 
-            # Stop immediately if the quota is exhausted.
             if is_quota_error(error):
                 print_quota_message()
                 break
@@ -320,29 +303,17 @@ Keep the answer concise.
     )
 
 
-def main():
-    # Load the RAG knowledge base once at startup
-    try:
-        index, chunks = load_index()
+async def run_agent(session, index, chunks):
+    """
+    Run the agent while using the active MCP session
+    for product price and delivery tools.
+    """
 
-    except Exception as error:
-        print("Could not load the knowledge base.")
-        print("Details:", error)
-        return
-
-    print(f"Loaded {index.ntotal} knowledge-base chunks.")
-
-    # Agent configuration
     max_goal_attempts = 3
     max_tool_calls = 5
 
-    # Store results from tool executions
     results = []
-
-    # Store user clarifications separately
     clarifications = []
-
-    # Track tools that have already executed
     executed_tools = set()
 
     goal_attempts = 0
@@ -350,10 +321,8 @@ def main():
 
     goal = input("What would you like the agent to do? ")
 
-    # Main agent loop
     while True:
 
-        # Ask Gemini to select the next action
         action = choose_action(
             goal,
             results,
@@ -383,7 +352,6 @@ def main():
 
             break
 
-        # Check the tool-call limit
         if tool_calls >= max_tool_calls:
 
             print("\nMaximum tool calls reached.")
@@ -403,7 +371,6 @@ def main():
             )
             break
 
-        # Prevent execution of an already-used tool
         if action in executed_tools:
 
             print(f"Repeated tool selection detected: {action}")
@@ -436,27 +403,28 @@ def main():
                 clarification = input(
                     "Please clarify your request: "
                 )
-                clarifications.append(clarification)
 
+                clarifications.append(clarification)
                 continue
 
             print("Maximum clarification attempts reached.")
             print("Agent could not recognize the request.")
             break
 
-        # Execute the selected tool using the tool registry
-        tool_function = tool_registry.get(action)
-
-        if tool_function is None:
-            print("Unsupported action. Agent stopped safely.")
-            break
-
         print("Agent decision:", action)
 
         try:
-            # The knowledge-base tool needs the question,
-            # FAISS index, and metadata chunks.
-            if action == "search_knowledge_base":
+
+            # MCP tools are executed through the MCP session.
+            if action in MCP_ACTIONS:
+
+                tool_result = await call_mcp_tool(
+                    session,
+                    action,
+                )
+
+            # RAG is still executed locally.
+            elif action == "search_knowledge_base":
 
                 question = goal
 
@@ -466,15 +434,15 @@ def main():
                         + " ".join(clarifications)
                     )
 
-                tool_result = tool_function(
+                tool_result = tool_registry[action](
                     question,
                     index,
                     chunks,
                 )
 
             else:
-                # Existing tools do not need arguments
-                tool_result = tool_function()
+                print("Unsupported action. Agent stopped safely.")
+                break
 
         except GeminiQuotaExceededError:
             print_quota_message()
@@ -493,16 +461,49 @@ def main():
             print("Agent stopped safely.")
             break
 
-        # Store the tool result
+        except Exception as error:
+            print(f"Tool execution failed: {error}")
+            print("Agent stopped safely.")
+            break
+
         results.append(tool_result)
-
-        # Remember which tool was executed
         executed_tools.add(action)
-
-        # Increase the tool-call counter
         tool_calls += 1
 
         print("Tool result:", tool_result)
+
+
+async def async_main():
+    """
+    Load the knowledge base, connect to the MCP server,
+    and start the asynchronous agent.
+    """
+
+    try:
+        index, chunks = load_index()
+
+    except Exception as error:
+        print("Could not load the knowledge base.")
+        print("Details:", error)
+        return
+
+    print(f"Loaded {index.ntotal} knowledge-base chunks.")
+
+    try:
+        async with connect_to_mcp_server() as session:
+            await run_agent(session, index, chunks)
+
+    except Exception as error:
+        print("Could not connect to or communicate with the MCP server.")
+        print("Details:", error)
+
+
+def main():
+    """
+    Synchronous entry point for running the async agent.
+    """
+
+    asyncio.run(async_main())
 
 
 if __name__ == "__main__":
